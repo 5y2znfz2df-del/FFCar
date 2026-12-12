@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       engine_ref:
-        description: 'DiPlay 的 git ref（分支/标签/commit）'
+        description: 'DiPlay 的 git ref（分支/标签/commit），留空=main'
         required: false
         default: 'main'
   push:
@@ -20,13 +20,16 @@ jobs:
   diplay:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      ENGINE_REF: ${{ github.event.inputs.engine_ref }}
+      AUTH_BLOB: ${{ secrets.DIPLAY_AUTH_ASSETS_TARBALL }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Clone engine
         run: |
-          REF="${{ github.event.inputs.engine_ref }}"
-          if [ -z "$REF" ]; then REF="main"; fi
+          REF="${ENGINE_REF:-main}"
+          echo "cloning DiPlay @ $REF"
           git clone --depth 1 --branch "$REF" https://github.com/shihabal3amri/DiPlay.git receiver/DiPlay || \
             git clone https://github.com/shihabal3amri/DiPlay.git receiver/DiPlay
 
@@ -45,11 +48,9 @@ jobs:
           yes | sdkmanager --licenses > /dev/null || true
 
       - name: Restore auth assets (optional)
-        if: ${{ secrets.DIPLAY_AUTH_ASSETS_TARBALL != '' }}
-        env:
-          BLOB: ${{ secrets.DIPLAY_AUTH_ASSETS_TARBALL }}
+        if: ${{ env.AUTH_BLOB != '' }}
         run: |
-          echo "$BLOB" | base64 -d > /tmp/auth.tgz
+          echo "$AUTH_BLOB" | base64 -d > /tmp/auth.tgz
           mkdir -p "$RUNNER_TEMP/diplay-auth"
           tar -xzf /tmp/auth.tgz -C "$RUNNER_TEMP/diplay-auth"
           echo "DIPLAY_AUTH_ASSETS_DIR=$RUNNER_TEMP/diplay-auth" >> "$GITHUB_ENV"
