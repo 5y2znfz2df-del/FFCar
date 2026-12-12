@@ -14,3 +14,4 @@ docs/shots/*.raw
 .vscode/
 Thumbs.db
 desktop.ini
+*.idsig
