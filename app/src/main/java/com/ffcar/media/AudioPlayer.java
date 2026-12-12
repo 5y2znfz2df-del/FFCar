@@ -2,13 +2,12 @@ package com.ffcar.media;
 
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
-import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.util.Log;
 
 /**
- * 棒子送下来的 PCM（S16LE）直接灌进 AudioTrack。
- * 电话、导航、Siri、音乐各是一条流，这里共用一个 track，格式变了就重建。
+ * 棒子送下来的 PCM（S16LE）直接灌进 AudioTrack；直连模式下 RTP 解出来的 PCM 也走这里。
+ * 电话、导航、Siri、音乐各是一条流，这里共用一个 track，采样率/声道变了就重建。
  */
 public class AudioPlayer {
 
@@ -18,10 +17,41 @@ public class AudioPlayer {
     private int sampleRate = 48000;
     private int channels = 2;
 
+    /** 棒子的 decodeType 表。 */
     public synchronized void configure(int decodeType) {
         int[] fmt = map(decodeType);
-        int rate = fmt[0];
-        int ch = fmt[1];
+        ensure(fmt[0], fmt[1]);
+    }
+
+    /** 直连模式用：采样率/声道由 RTP 那边直接给。 */
+    public synchronized void writeRaw(byte[] pcm, int rate, int ch) {
+        ensure(rate, ch);
+        if (track == null) {
+            return;
+        }
+        try {
+            track.write(pcm, 0, pcm.length);
+        } catch (Exception e) {
+            Log.w(TAG, "写音频失败: " + e.getMessage());
+        }
+    }
+
+    public synchronized void write(byte[] pcm, int decodeType) {
+        configure(decodeType);
+        if (track == null) {
+            return;
+        }
+        try {
+            track.write(pcm, 0, pcm.length);
+        } catch (Exception e) {
+            Log.w(TAG, "写音频失败: " + e.getMessage());
+        }
+    }
+
+    private void ensure(int rate, int ch) {
+        if (rate <= 0 || ch <= 0) {
+            return;
+        }
         if (track != null && rate == sampleRate && ch == channels) {
             return;
         }
@@ -50,18 +80,6 @@ public class AudioPlayer {
         } catch (Exception e) {
             Log.e(TAG, "建 AudioTrack 失败: " + e.getMessage());
             track = null;
-        }
-    }
-
-    public synchronized void write(byte[] pcm, int decodeType) {
-        configure(decodeType);
-        if (track == null) {
-            return;
-        }
-        try {
-            track.write(pcm, 0, pcm.length);
-        } catch (Exception e) {
-            Log.w(TAG, "写音频失败: " + e.getMessage());
         }
     }
 
@@ -97,7 +115,6 @@ public class AudioPlayer {
         }
     }
 
-    /** 棒子的 decodeType 表：1/2=44.1k 立体声，3=8k 单声道，4=48k 立体声，5=16k 单声道，6=24k 单声道，7=16k 立体声。 */
     private static int[] map(int decodeType) {
         switch (decodeType) {
             case 1:

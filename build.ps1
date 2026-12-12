@@ -10,8 +10,8 @@ $Jar    = Join-Path $Sdk 'platforms\android-34\android.jar'
 $Out    = Join-Path $Root 'build'
 $ApkOut = Join-Path $Root 'out'
 
-$VersionCode = '1'
-$VersionName = '1.0.0'
+$VersionCode = '2'
+$VersionName = '1.1.0'
 $MinSdk      = '24'
 $TargetSdk   = '34'
 

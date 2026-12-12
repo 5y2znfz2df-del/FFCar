@@ -33,18 +33,22 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.ffcar.airplay.AirPlayReceiver;
 import com.ffcar.core.DongleConfig;
 import com.ffcar.core.Proto;
+import com.ffcar.media.AudioPlayer;
+import com.ffcar.media.VideoDecoder;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Random;
 import java.util.Map;
 
 /**
  * FFCar 主界面：USB 接上 CarPlay 棒子 -> 真会话 -> 全屏放手机画面。
  * 没有棒子时显示引导和日志，方便排查。
  */
-public class MainActivity extends Activity implements Session.Ui {
+public class MainActivity extends Activity implements Session.Ui, AirPlayReceiver.Listener {
 
     private static final String TAG = "FFCar";
     static final String ACTION_USB_PERMISSION = "com.ffcar.USB_PERMISSION";
@@ -71,6 +75,12 @@ public class MainActivity extends Activity implements Session.Ui {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Deque<String> logLines = new ArrayDeque<>();
     private boolean nightMode;
+
+    // 直连模式（无线 CarPlay 接收端，不需要棒子）
+    private AirPlayReceiver airplay;
+    private VideoDecoder airplayVideo;
+    private AudioPlayer airplayAudio;
+    private boolean airplayMode;
 
     private final UsbReceiver usbReceiver = new UsbReceiver(this);
 
@@ -192,6 +202,7 @@ public class MainActivity extends Activity implements Session.Ui {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(0, dp(8), 0, 0);
         row.addView(chip("重连", () -> scanForDongle()));
+        row.addView(chip("直连模式", () -> toggleAirplay()));
         row.addView(chip("设置", () -> showSettings()));
         panel.addView(row);
         return panel;
@@ -465,6 +476,105 @@ public class MainActivity extends Activity implements Session.Ui {
         }
     }
 
+    /* ---------------- 直连模式 ---------------- */
+
+    private void toggleAirplay() {
+        if (airplayMode) {
+            stopAirplay();
+            toast("已退出直连模式");
+        } else {
+            startAirplay();
+        }
+    }
+
+    private void startAirplay() {
+        if (airplayMode) {
+            return;
+        }
+        if (session != null) {
+            session.stop();
+            session = null;
+        }
+        statusPanel.setVisibility(View.VISIBLE);
+        airplay = new AirPlayReceiver(this, this, deviceId(), "FFCar");
+        airplayMode = true;
+        airplay.start(7000);
+        setState("直连模式：等 iPhone 连接");
+    }
+
+    private void stopAirplay() {
+        airplayMode = false;
+        if (airplay != null) {
+            airplay.stop();
+            airplay = null;
+        }
+        if (airplayVideo != null) {
+            airplayVideo.shutdown();
+            airplayVideo = null;
+        }
+        if (airplayAudio != null) {
+            airplayAudio.release();
+        }
+        setState("已停止直连");
+    }
+
+    /** AirPlay 的 deviceID 一般是 MAC；Android 6+ 读不到，就用一次生成、长期保存的伪地址。 */
+    private String deviceId() {
+        String id = prefs.getString("apDeviceId", null);
+        if (id != null) {
+            return id;
+        }
+        Random random = new Random();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 6; i++) {
+            if (i > 0) {
+                sb.append(':');
+            }
+            sb.append(String.format("%02X", random.nextInt(256)));
+        }
+        id = sb.toString();
+        prefs.edit().putString("apDeviceId", id).apply();
+        return id;
+    }
+
+    /* ---------------- AirPlayReceiver.Listener ---------------- */
+
+    @Override
+    public void onVideoConfig(int width, int height) {
+        if (airplayVideo != null) {
+            airplayVideo.setVideoSize(width, height);
+        }
+        layoutVideo();
+    }
+
+    @Override
+    public void onNal(byte[] annexB) {
+        if (!airplayMode) {
+            return;
+        }
+        if (airplayVideo == null && surfaceReady) {
+            airplayVideo = new VideoDecoder();
+            airplayVideo.setSurface(surfaceView.getHolder().getSurface());
+            airplayVideo.setVideoSize(1280, 720);
+            airplayVideo.setFps(30);
+            statusPanel.setVisibility(View.GONE);
+            setState("画面开始解码");
+        }
+        if (airplayVideo != null) {
+            airplayVideo.feed(annexB);
+        }
+    }
+
+    @Override
+    public void onAudio(byte[] pcm, int sampleRate, int channels) {
+        if (!airplayMode) {
+            return;
+        }
+        if (airplayAudio == null) {
+            airplayAudio = new AudioPlayer();
+        }
+        airplayAudio.writeRaw(pcm, sampleRate, channels);
+    }
     void setState(String s) {
         if (stateView != null) {
             stateView.setText(s);
@@ -507,6 +617,7 @@ public class MainActivity extends Activity implements Session.Ui {
             session.stop();
             session = null;
         }
+        stopAirplay();
         super.onDestroy();
     }
 }
