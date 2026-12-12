@@ -510,24 +510,39 @@ public class MainActivity extends Activity implements Session.Ui, AirPlayReceive
 
     /* ==================== 会话 ==================== */
 
-    /** DiPlay 官方包的包名（v0.2.22）。装了它就用它出画面——认证材料在里面。 */
-    private static final String ENGINE_PKG = "com.shilapi.xcertplay";
+    /**
+     * DiPlay v0.2.22 的真实身份：applicationId 是 com.shihab.diplay，
+     * 但入口 Activity 在 com.shilapi.xcertplay 包里 —— 只按包名查是查不到的。
+     */
+    private static final String[][] ENGINES = {
+            {"com.shihab.diplay", "com.shilapi.xcertplay.DiPlayActivity"},
+            {"com.shihab.diplay", null},
+            {"com.shilapi.xcertplay", "com.shilapi.xcertplay.DiPlayActivity"},
+            {"com.shilapi.xcertplay", null},
+    };
 
     private boolean launchEngine() {
-        try {
-            Intent intent = getPackageManager().getLaunchIntentForPackage(ENGINE_PKG);
-            if (intent == null) {
-                log("未装 DiPlay 引擎，走内置直连骨架");
-                return false;
+        for (String[] engine : ENGINES) {
+            try {
+                Intent intent;
+                if (engine[1] != null) {
+                    intent = new Intent();
+                    intent.setComponent(new android.content.ComponentName(engine[0], engine[1]));
+                } else {
+                    intent = getPackageManager().getLaunchIntentForPackage(engine[0]);
+                }
+                if (intent == null) {
+                    continue;
+                }
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+                log("已拉起 DiPlay 引擎：" + engine[0]);
+                return true;
+            } catch (Exception ignored) {
             }
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-            log("已拉起 DiPlay 引擎");
-            return true;
-        } catch (Exception e) {
-            log("拉起引擎失败：" + e.getMessage());
-            return false;
         }
+        log("未装 DiPlay 引擎（com.shihab.diplay），走内置直连骨架");
+        return false;
     }
 
     /** 直连：优先交给 DiPlay 引擎；没装才用内置 AirPlay 骨架。 */
