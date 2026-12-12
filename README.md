@@ -8,7 +8,7 @@ H.264 解出来、把触摸送回去、把车机麦克风送上去。
 | 模式 | 硬件要求 | 现状 |
 |---|---|---|
 | **棒子模式** | 一个 CarPlay 棒子（CarlinKit / AutoKit，¥100–300） | 协议全实现，插上即用 |
-| **直连模式（免棒子）** | 无外接硬件 | 交给我们构建的 DiPlay 引擎出画面；FFCar 内置的协议骨架只到「能应答、能收流」。打法见 [docs/NO-DONGLE.md](docs/NO-DONGLE.md) |
+| **直连模式（免棒子）** | 无外接硬件 + 装 DiPlay 官方 APK | FFCar 做入口/车机适配，CarPlay 画面由 DiPlay 出；内置协议骨架作兜底。打法见 [docs/NO-DONGLE.md](docs/NO-DONGLE.md) |
 
 ```
 棒子模式：iPhone ──(CarPlay/MFi)──► 棒子 ──(USB 批量端点)──► FFCar
@@ -71,9 +71,13 @@ CarPlay 接收端要同时具备三样：
 
 ---
 
-## 三、直连模式
+## 三、直连模式（免棒子）
 
-点界面上的「直连模式」：
+**先装引擎**：[DiPlay-0.2.22.apk](https://github.com/shihabal3amri/DiPlay/releases/download/v0.2.22/DiPlay-0.2.22.apk)
+
+然后 FFCar 首页点「开始 CarPlay」：装了引擎就直接拉起它（com.shilapi.xcertplay），没装才走内置骨架。
+
+内置骨架做的事：
 
 - 起 AirPlay 服务（RTSP/HTTP 同端口 7000），Bonjour 广播 `_airplay._tcp`；
 - 响应 `/info`、`OPTIONS`、`ANNOUNCE`、`SETUP`、`RECORD`、`TEARDOWN`、`SET_PARAMETER`；
