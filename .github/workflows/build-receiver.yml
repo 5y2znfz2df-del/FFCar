@@ -39,13 +39,16 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install SDK packages
         run: |
-          sdkmanager --install "platforms;android-37" "build-tools;36.0.0" "platform-tools" || true
-          yes | sdkmanager --licenses > /dev/null || true
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          TOOLS="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin"
+          if [ -d "$TOOLS" ]; then export PATH="$TOOLS:$PATH"; fi
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "platforms;android-37" "build-tools;36.0.0" > /dev/null 2>&1 || true
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" > /dev/null 2>&1 || true
+          sdkmanager --list_installed || true
+          echo "$TOOLS" >> "$GITHUB_PATH"
 
       - name: Restore auth assets (optional)
         if: ${{ env.AUTH_BLOB != '' }}
