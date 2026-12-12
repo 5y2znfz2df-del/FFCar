@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CarlinKit / AutoKit 系列无线 CarPlay 棒子 -->
+    <usb-device vendor-id="4884" product-id="5408" />
+    <usb-device vendor-id="4884" product-id="5409" />
+    <usb-device vendor-id="4884" product-id="5410" />
+    <usb-device vendor-id="4884" product-id="5376" />
+    <usb-device vendor-id="4884" product-id="5377" />
+    <!-- class 0xff 兜底：U2W/U2AC/A15W 等常见主控 -->
+    <usb-device class="255" />
+</resources>

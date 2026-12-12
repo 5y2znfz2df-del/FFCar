@@ -1,0 +1,8 @@
+build/
+out/
+signing/
+*.idsig
+.gradle/
+.idea/
+*.iml
+.DS_Store
