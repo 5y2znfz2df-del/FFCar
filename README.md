@@ -8,7 +8,7 @@ H.264 解出来、把触摸送回去、把车机麦克风送上去。
 | 模式 | 硬件要求 | 现状 |
 |---|---|---|
 | **棒子模式** | 一个 CarPlay 棒子（CarlinKit / AutoKit，¥100–300） | 协议全实现，插上即用 |
-| **直连模式** | 无外接硬件（iPhone 走 Wi-Fi 直连车机） | 协议骨架就位；缺认证材料 / FairPlay 时停在认证阶段，详见 [docs/DIRECT-MODE.md](docs/DIRECT-MODE.md) |
+| **直连模式（免棒子）** | 无外接硬件 | 交给我们构建的 DiPlay 引擎出画面；FFCar 内置的协议骨架只到「能应答、能收流」。打法见 [docs/NO-DONGLE.md](docs/NO-DONGLE.md) |
 
 ```
 棒子模式：iPhone ──(CarPlay/MFi)──► 棒子 ──(USB 批量端点)──► FFCar

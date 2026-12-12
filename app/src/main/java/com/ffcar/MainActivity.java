@@ -487,8 +487,32 @@ public class MainActivity extends Activity implements Session.Ui, AirPlayReceive
         }
     }
 
+    /** 引擎包名：DiPlay / xcertplay（GPLv3，见 receiver/DiPlay 子模块）。 */
+    private static final String ENGINE_PKG = "com.shilapi.xcertplay";
+
+    /** 装了引擎就直接把会话交给它——这才是真正免棒子的那条腿。 */
+    private boolean launchEngine() {
+        try {
+            Intent intent = getPackageManager().getLaunchIntentForPackage(ENGINE_PKG);
+            if (intent == null) {
+                log("没有检测到 DiPlay 引擎（" + ENGINE_PKG + "）");
+                return false;
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            log("已启动 DiPlay 引擎");
+            return true;
+        } catch (Exception e) {
+            log("启动引擎失败：" + e.getMessage());
+            return false;
+        }
+    }
     private void startAirplay() {
         if (airplayMode) {
+            return;
+        }
+        if (launchEngine()) {
+            setState("已交给 DiPlay 引擎（免棒子）");
             return;
         }
         if (session != null) {
