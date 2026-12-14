@@ -6,3 +6,9 @@ signing/
 .idea/
 *.iml
 .DS_Store
+
+# ---- 本机手工构建（sdk 的 aapt2/javac/d8，不走 Gradle）----
+build-receiver/
+FFCar-receiver.apk
+FFCar.apk
+tools/debug.jks

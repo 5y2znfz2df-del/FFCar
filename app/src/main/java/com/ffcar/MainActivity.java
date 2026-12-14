@@ -39,6 +39,7 @@ import com.ffcar.core.DongleConfig;
 import com.ffcar.core.Proto;
 import com.ffcar.media.AudioPlayer;
 import com.ffcar.media.VideoDecoder;
+import com.ffcar.shell.ShellView;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -55,7 +56,8 @@ import java.util.Random;
  * 默认走**直连模式**：不插任何硬件，自己起 AirPlay 接收端，等 iPhone 连。
  * 棒子模式保留：插上 CarlinKit/AutoKit 就走 USB 协议。
  */
-public class MainActivity extends Activity implements Session.Ui, AirPlayReceiver.Listener {
+public class MainActivity extends Activity
+        implements Session.Ui, AirPlayReceiver.Listener, ShellView.Host {
 
     private static final String TAG = "FFCar";
     static final String ACTION_USB_PERMISSION = "com.ffcar.USB_PERMISSION";
@@ -81,6 +83,11 @@ public class MainActivity extends Activity implements Session.Ui, AirPlayReceive
     private TextView phoneText;
 
     private int pane = PANE_HOME;
+
+    /** 液态玻璃外壳：壁纸 + 侧边栏 + 应用网格 + 抽屉动画 */
+    private ShellView shell;
+    /** 最近一次状态文案，外壳底部要显示 */
+    private String lastState = "";
 
     Session session;
     private AirPlayReceiver airplay;
@@ -149,6 +156,13 @@ public class MainActivity extends Activity implements Session.Ui, AirPlayReceive
         root.addView(settingsPane);
         sessionPane.setVisibility(View.GONE);
         settingsPane.setVisibility(View.GONE);
+
+        // 外壳放最上层：它自己决定什么时候遮住下面（SHELL 遮满 / CHROME 只画侧边栏 / OFF 全放行）
+        shell = new ShellView(this, this);
+        root.addView(shell, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        syncShell();
     }
 
     private void buildHomePane() {
@@ -496,6 +510,62 @@ public class MainActivity extends Activity implements Session.Ui, AirPlayReceive
         homePane.setVisibility(which == PANE_HOME ? View.VISIBLE : View.GONE);
         sessionPane.setVisibility(which == PANE_SESSION ? View.VISIBLE : View.GONE);
         settingsPane.setVisibility(which == PANE_SETTINGS ? View.VISIBLE : View.GONE);
+        syncShell();
+    }
+
+    /**
+     * 让玻璃外壳跟着当前 pane 切换形态。
+     *   SESSION  → 只留侧边栏（底下的 SurfaceView 是 CarPlay 画面）
+     *   SETTINGS → 整个外壳让开，露出原工程的设置页
+     *   HOME     → 铺满，外壳就是主页
+     */
+    private void syncShell() {
+        if (shell == null) return;
+        if (pane == PANE_SESSION) {
+            shell.setMode(ShellView.MODE_CHROME);
+        } else if (pane == PANE_SETTINGS) {
+            shell.setMode(ShellView.MODE_OFF);
+        } else {
+            shell.setMode(ShellView.MODE_SHELL);
+        }
+    }
+
+    /* ==================== 玻璃外壳回调 ==================== */
+
+    @Override
+    public void onCarPlay() {
+        if (pane == PANE_SESSION) return;
+        startSession();
+        syncShell();
+    }
+
+    @Override
+    public void onStop() {
+        stopSession();
+    }
+
+    @Override
+    public void onSettings() {
+        showPane(PANE_SETTINGS);
+    }
+
+    @Override
+    public void onDongle() {
+        startDongleFlow();
+        syncShell();
+    }
+
+    @Override
+    public String statusText() {
+        if (pane == PANE_SESSION) {
+            return lastState != null && lastState.length() > 0 ? lastState : "CarPlay 会话中";
+        }
+        return "未连接 · 点 CarPlay 开始";
+    }
+
+    @Override
+    public boolean sessionActive() {
+        return pane == PANE_SESSION;
     }
 
     private void applyImmersive() {
@@ -799,9 +869,11 @@ public class MainActivity extends Activity implements Session.Ui, AirPlayReceive
     /* ==================== 杂项 ==================== */
 
     void setState(String s) {
+        lastState = s;
         if (stateText != null) {
             stateText.setText(s);
         }
+        if (shell != null) shell.invalidate();
         Log.i(TAG, "state: " + s);
     }
 
